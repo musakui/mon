@@ -1,7 +1,7 @@
 import type {
-	SQLTagStore,
 	SQLInputValue,
 	SQLOutputValue,
+	SQLTagStore,
 	StatementResultingChanges,
 	StatementSync,
 } from 'node:sqlite'
@@ -21,22 +21,23 @@ export type StatementWithParams = readonly [
 
 export interface TagStore extends SQLTagStore {
 	all(s: TemplateStringsArray, ...params: SqlInVal[]): SqlRecord[]
-	get(s: TemplateStringsArray, ...params: SqlInVal[]): SqlRecord | undefined
-	run(s: TemplateStringsArray, ...params: SqlInVal[]): StatementResultingChanges
-	iterate(s: TemplateStringsArray, ...params: SqlInVal[]): NodeJS.Iterator<SqlRecord>
+	all(frag: SqlFragment): SqlRecord[]
 
-	/**
-	 * Create an SQL fragment that can be embedded in other template tags
-	 */
+	get(s: TemplateStringsArray, ...params: SqlInVal[]): SqlRecord | undefined
+	get(frag: SqlFragment): SqlRecord | undefined
+
+	run(s: TemplateStringsArray, ...params: SqlInVal[]): StatementResultingChanges
+	run(frag: SqlFragment): StatementResultingChanges
+
+	iterate(s: TemplateStringsArray, ...params: SqlInVal[]): NodeJS.Iterator<SqlRecord>
+	iterate(frag: SqlFragment): NodeJS.Iterator<SqlRecord>
+
+	/** Create an SQL fragment that can be embedded in other template tags */
 	raw(s: TemplateStringsArray, ...params: SqlInVal[]): SqlFragment
 
-	/**
-	 * Get the prepared statement for the given raw SQL string
-	 */
+	/** Get the prepared statement for the given raw SQL string */
 	prepare(str: string): StatementSync
 
-	/**
-	 * Get the prepared statement for the given SQL query along with parameters to be bound
-	 */
+	/** Get the prepared statement for the given SQL query along with parameters to be bound */
 	statement(s: TemplateStringsArray, ...params: SqlInVal[]): StatementWithParams
 }

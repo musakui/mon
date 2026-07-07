@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 
 import {
 	createFragment,
+	ident,
 	isFragment,
 	tag,
 	concat,
@@ -108,7 +109,7 @@ describe('concat', () => {
 			createFragment('a=?', 1),
 			createFragment('b'),
 			createFragment('c=?', 2),
-			createFragment('d=?', -5)
+			createFragment('d=?', -5),
 		)
 		expect(frag.sql).toBe('a=?,b,c=?,d=?')
 		expect(frag.values).toEqual([1, 2, -5])
@@ -131,24 +132,14 @@ describe('concat', () => {
 		expect(frag.sql).toBe('ab')
 	})
 
-	it('accepts a function as glue', () => {
-		const frag = concat(
-			(s) => s.map((f) => f.sql).join(' OR '),
-			createFragment('a=?', 1),
-			createFragment('b=?', 2)
-		)
-		expect(frag.sql).toBe('a=? OR b=?')
-		expect(frag.values).toEqual([1, 2])
+	it('preserves literal whitespace, strings and comments', () => {
+		const a = createFragment("SELECT 'a   b' AS x -- note\n")
+		const b = createFragment('FROM  t')
+		expect(concat('', a, b).sql).toBe("SELECT 'a   b' AS x -- note\nFROM  t")
 	})
 
-	it('passes all fragment objects to the glue function', () => {
-		const received: unknown[] = []
-		const a = createFragment('a')
-		const b = createFragment('b')
-		concat((s) => (received.push(...s), 'x'), a, b)
-		expect(received).toHaveLength(2)
-		expect(received[0]).toBe(a)
-		expect(received[1]).toBe(b)
+	it('throws on undefined instead of binding it', () => {
+		expect(() => concat(',', 1, undefined)).toThrow(TypeError)
 	})
 
 	it('preserves null, zero, and false as distinct bound values', () => {
@@ -206,7 +197,7 @@ describe('tag', () => {
 describe('toColsVals', () => {
 	it('returns cols and vals for a single entry', () => {
 		const [cols, vals] = toColsVals([['name', 'alice']])
-		expect(cols.sql).toBe('name')
+		expect(cols.sql).toBe('"name"')
 		expect(vals.sql).toBe('?')
 		expect(vals.values).toEqual(['alice'])
 	})
@@ -216,7 +207,7 @@ describe('toColsVals', () => {
 			['a', 1],
 			['b', 2],
 		])
-		expect(cols.sql).toBe('a,b')
+		expect(cols.sql).toBe('"a","b"')
 		expect(vals.sql).toBe('?,?')
 		expect(vals.values).toEqual([1, 2])
 	})
@@ -226,7 +217,7 @@ describe('toColsVals', () => {
 			['', 1],
 			['a', 2],
 		])
-		expect(cols.sql).toBe('a')
+		expect(cols.sql).toBe('"a"')
 		expect(vals.values).toEqual([2])
 	})
 
@@ -235,13 +226,13 @@ describe('toColsVals', () => {
 			['a', undefined],
 			['b', 1],
 		])
-		expect(cols.sql).toBe('b')
+		expect(cols.sql).toBe('"b"')
 		expect(vals.values).toEqual([1])
 	})
 
 	it('keeps null values', () => {
 		const [cols, vals] = toColsVals([['a', null]])
-		expect(cols.sql).toBe('a')
+		expect(cols.sql).toBe('"a"')
 		expect(vals.values).toEqual([null])
 	})
 
@@ -260,15 +251,15 @@ describe('toFragments', () => {
 				['b', 2],
 			]),
 		]
-		expect(frags[0].sql).toBe('a=1')
+		expect(frags[0].sql).toBe('"a"=1')
 		expect(frags[0].values).toEqual([])
-		expect(frags[1].sql).toBe('b=?')
+		expect(frags[1].sql).toBe('"b"=?')
 		expect(frags[1].values).toEqual([2])
 	})
 
 	it('uses a custom eq separator', () => {
 		const [frag] = [...toFragments([['x', 1]], '>=')]
-		expect(frag.sql).toBe('x>=?')
+		expect(frag.sql).toBe('"x">=?')
 		expect(frag.values).toEqual([1])
 	})
 
@@ -289,9 +280,9 @@ describe('fromEntries', () => {
 			new Map([
 				['a', 1],
 				['b', 2],
-			])
+			]),
 		)
-		expect(frag.sql).toBe('a=?,b=?')
+		expect(frag.sql).toBe('"a"=?,"b"=?')
 		expect(frag.values).toEqual([1, 2])
 	})
 
@@ -311,37 +302,37 @@ describe('fromObject', () => {
 
 	it('creates key=? for a single literal value', () => {
 		const frag = fromObject({ foo: 42 })
-		expect(frag.sql).toBe('foo=?')
+		expect(frag.sql).toBe('"foo"=?')
 		expect(frag.values).toEqual([42])
 	})
 
 	it('joins multiple pairs with comma by default', () => {
 		const frag = fromObject({ a: 1, b: 2 })
-		expect(frag.sql).toBe('a=?,b=?')
+		expect(frag.sql).toBe('"a"=?,"b"=?')
 		expect(frag.values).toEqual([1, 2])
 	})
 
 	it('uses a custom glue string', () => {
 		const frag = fromObject({ a: 1, b: 2 }, ' AND ')
-		expect(frag.sql).toBe('a=? AND b=?')
+		expect(frag.sql).toBe('"a"=? AND "b"=?')
 		expect(frag.values).toEqual([1, 2])
 	})
 
 	it('inlines a non-empty fragment value as raw SQL', () => {
 		const frag = fromObject({ updated_at: tag`NOW()` })
-		expect(frag.sql).toBe('updated_at=NOW()')
+		expect(frag.sql).toBe('"updated_at"=NOW()')
 		expect(frag.values).toEqual([])
 	})
 
 	it('inlines fragment values and collects its bound values', () => {
 		const frag = fromObject({ counter: tag`${5}+1` })
-		expect(frag.sql).toBe('counter=?+1')
+		expect(frag.sql).toBe('"counter"=?+1')
 		expect(frag.values).toEqual([5])
 	})
 
 	it('skips keys whose fragment value has an empty SQL string', () => {
 		const frag = fromObject({ a: 1, b: tag``, c: 2 })
-		expect(frag.sql).toBe('a=?,c=?')
+		expect(frag.sql).toBe('"a"=?,"c"=?')
 		expect(frag.values).toEqual([1, 2])
 	})
 
@@ -353,13 +344,13 @@ describe('fromObject', () => {
 
 	it('handles null literal as a bound parameter', () => {
 		const frag = fromObject({ x: null })
-		expect(frag.sql).toBe('x=?')
+		expect(frag.sql).toBe('"x"=?')
 		expect(frag.values).toEqual([null])
 	})
 
 	it('handles a mix of literals and fragment values', () => {
 		const frag = fromObject({ a: 1, b: tag`NOW()`, c: tag`(1 + ${3})` })
-		expect(frag.sql).toBe('a=?,b=NOW(),c=(1 + ?)')
+		expect(frag.sql).toBe('"a"=?,"b"=NOW(),"c"=(1 + ?)')
 		expect(frag.values).toEqual([1, 3])
 	})
 })
@@ -480,5 +471,67 @@ describe('mergeConditions', () => {
 		const frag = mergeConditions([tag`x=${1}`, tag`y=${2}`, tag`z=${3}`])
 		expect(frag.sql).toBe('(x=? AND y=? AND z=?)')
 		expect(frag.values).toEqual([1, 2, 3])
+	})
+})
+
+describe('ident', () => {
+	it('quotes a name', () => {
+		expect(ident('users').sql).toBe('"users"')
+	})
+
+	it('doubles embedded quotes', () => {
+		expect(ident('a"b').sql).toBe('"a""b"')
+		expect(ident('"; DROP TABLE x; --').sql).toBe('"""; DROP TABLE x; --"')
+	})
+
+	it('quotes each part and joins with a dot', () => {
+		expect(ident('users', 'id').sql).toBe('"users"."id"')
+	})
+
+	it('does not treat dots inside a part as qualifiers', () => {
+		expect(ident('users.id').sql).toBe('"users.id"')
+	})
+
+	it('rejects empty and NUL names', () => {
+		expect(() => ident()).toThrow(TypeError)
+		expect(() => ident('')).toThrow(TypeError)
+		expect(() => ident('a\0b')).toThrow(TypeError)
+	})
+})
+
+describe('tag (composition)', () => {
+	it('embeds identifiers and binds values', () => {
+		const q = tag`SELECT * FROM ${ident('projects')} WHERE ${tag`status = ${'open'}`}`
+		expect(q.sql).toBe('SELECT * FROM "projects" WHERE status = ?')
+		expect(q.values).toEqual(['open'])
+	})
+
+	it('keeps parameter order across nested fragments', () => {
+		const q = tag`a = ${1} AND ${tag`b = ${2} OR c = ${3}`} AND d = ${4}`
+		expect(q.sql).toBe('a = ? AND b = ? OR c = ? AND d = ?')
+		expect(q.values).toEqual([1, 2, 3, 4])
+	})
+
+	it('preserves literal whitespace and comments around interpolations', () => {
+		const q = tag`SELECT 'a   b' AS x, ${1}  -- keep  this
+FROM t WHERE y = ${2}`
+		expect(q.sql).toBe("SELECT 'a   b' AS x, ?  -- keep  this\nFROM t WHERE y = ?")
+		expect(q.values).toEqual([1, 2])
+	})
+
+	it('throws on undefined, binds null', () => {
+		expect(() => tag`x = ${undefined}`).toThrow(TypeError)
+		expect(tag`x = ${null}`.values).toEqual([null])
+	})
+})
+
+describe('key quoting', () => {
+	it('neutralizes hostile keys', () => {
+		expect(fromObject({ 'a=1 --': 1 }).sql).toBe('"a=1 --"=?')
+		expect(toColsVals([['a"b', 1]])[0].sql).toBe('"a""b"')
+	})
+
+	it('skips undefined values in toFragments', () => {
+		expect([...toFragments([['a', undefined]])]).toEqual([])
 	})
 })
