@@ -1,41 +1,50 @@
 {
 	"name": "@musakui/mon",
+	"version": "0.0.4",
 	"description": "query utils",
 	"license": "MIT",
 	"repository": {
 		"url": "git+https://github.com/musakui/mon.git"
 	},
-	"version": "0.0.3",
-	"type": "module",
 	"files": [
 		"types",
 		"lib"
 	],
+	"type": "module",
+	"sideEffects": false,
 	"main": "./lib/index.js",
 	"types": "./types/index.d.ts",
 	"imports": {
 		"#/*": "./lib/*"
 	},
 	"exports": {
-		"./core": {
+		".": {
 			"types": "./types/index.d.ts",
-			"import": "./lib/core/index.js"
+			"import": "./lib/index.js"
 		},
 		"./node": {
 			"types": "./types/index.d.ts",
 			"import": "./lib/node/index.js"
 		},
-		".": {
+		"./sqlite": {
 			"types": "./types/index.d.ts",
-			"import": "./lib/index.js"
+			"import": "./lib/sqlite/index.js"
+		},
+		"./table": {
+			"types": "./types/index.d.ts",
+			"import": "./lib/table/index.js"
+		},
+		"./store": {
+			"types": "./types/index.d.ts",
+			"import": "./lib/store/index.js"
 		}
 	},
 	"scripts": {
 		"test": "vitest"
 	},
 	"devDependencies": {
-		"@types/node": "^24.13.0",
+		"@types/node": "^26.6.10",
 		"typescript": "^6.0.0",
-		"vitest": "^4.1.0"
+		"vitest": "^5.1.0"
 	}
 }
