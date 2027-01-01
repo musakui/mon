@@ -1,12 +1,12 @@
 import type {
-	SQLTagStore,
 	SQLInputValue,
 	SQLOutputValue,
+	SQLTagStore,
 	StatementResultingChanges,
 	StatementSync,
 } from 'node:sqlite'
 
-import type { SqlFragment } from '#/core/frag.js'
+import type { SqlFragment } from '../core/frag'
 
 export { SqlFragment }
 
@@ -21,22 +21,24 @@ export type StatementWithParams = readonly [
 
 export interface TagStore extends SQLTagStore {
 	all(s: TemplateStringsArray, ...params: SqlInVal[]): SqlRecord[]
-	get(s: TemplateStringsArray, ...params: SqlInVal[]): SqlRecord | undefined
-	run(s: TemplateStringsArray, ...params: SqlInVal[]): StatementResultingChanges
-	iterate(s: TemplateStringsArray, ...params: SqlInVal[]): NodeJS.Iterator<SqlRecord>
+	all(frag: SqlFragment): SqlRecord[]
 
-	/**
-	 * Create an SQL fragment that can be embedded in other template tags
-	 */
+	get(s: TemplateStringsArray, ...params: SqlInVal[]): SqlRecord | undefined
+	get(frag: SqlFragment): SqlRecord | undefined
+
+	run(s: TemplateStringsArray, ...params: SqlInVal[]): StatementResultingChanges
+	run(frag: SqlFragment): StatementResultingChanges
+
+	iterate(s: TemplateStringsArray, ...params: SqlInVal[]): NodeJS.Iterator<SqlRecord>
+	iterate(frag: SqlFragment): NodeJS.Iterator<SqlRecord>
+
+	/** Create an embeddable {@link SqlFragment} */
 	raw(s: TemplateStringsArray, ...params: SqlInVal[]): SqlFragment
 
-	/**
-	 * Get the prepared statement for the given raw SQL string
-	 */
+	/** Get or prepare a cached statement for `str` */
 	prepare(str: string): StatementSync
 
-	/**
-	 * Get the prepared statement for the given SQL query along with parameters to be bound
-	 */
+	/** Prepare query and return `[statement, ...params]` */
 	statement(s: TemplateStringsArray, ...params: SqlInVal[]): StatementWithParams
+	statement(frag: SqlFragment): StatementWithParams
 }
